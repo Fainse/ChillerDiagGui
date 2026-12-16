@@ -125,6 +125,8 @@ def scale_temp100_signed(raw: int)   -> float: return s16(raw) / 100.0
 def scale_temp100_unsigned(raw: int) -> float: return raw / 100.0
 def scale_pressure_01mpa(raw: int)   -> float: return raw * 0.01
 def scale_cond_01uScm(raw: int)      -> float: return raw * 0.1
+def scale_percent(raw: int)          -> float: return float(raw)
+def scale_power_01kw(raw: int)       -> float: return raw * 0.1
 
 def to_raw(value: float, counts_per_unit: int) -> int:
     return int(round(value * counts_per_unit)) & 0xFFFF
@@ -169,8 +171,16 @@ def _demo_standard(t: float, written: Dict[int, int]) -> Dict[int, int]:
         0x0003: 150,                                      # 15.0 µS/cm
         0x0004: 1 if written.get(0x000C, 0) else 0,       # status bit0
         0x000B: written.get(0x000B, to_raw(22.0, 10)),    # setpoint
-        0x5200: to_raw(24 + 3*math.sin(t/7.0), 10),        # supply
         0x5201: to_raw(26.5 + 3*math.sin(t/7.0 + 1.0), 10),  # return
+        0x5206: 180 + int(20*math.sin(t/5.0)),            # 1.80 MPa high side
+        0x5207: 60 + int(5*math.sin(t/5.0)),              # 0.60 MPa low side
+        0x5208: to_raw(28 + math.sin(t/20.0), 10),        # ambient
+        0x520A: to_raw(70 + 5*math.sin(t/8.0), 10),       # compressor discharge
+        0x520B: to_raw(10 + 2*math.sin(t/8.0), 10),       # compressor suction
+        0x5214: 60 + int(20*math.sin(t/9.0)),             # output ratio %
+        0x5217: 25 + int(5*math.sin(t/9.0)),              # 2.5 kW
+        0x521F: to_raw(20 + math.sin(t/15.0), 10),        # facility water in
+        0x5220: to_raw(25 + math.sin(t/15.0), 10),        # facility water out
     }
 
 def _demo_hec(t: float, written: Dict[int, int]) -> Dict[int, int]:
@@ -186,10 +196,12 @@ def _demo_hec(t: float, written: Dict[int, int]) -> Dict[int, int]:
 
 MODELS: List[ChillerModel] = [
     ChillerModel(
-        name="Standard (0x0000 / 0x5200 map)",
+        name="Standard (0x0000 / 0x52xx map)",
         poll_blocks=[
             (0x0000, 0x000C),  # 0x0000 .. 0x000B (incl. setpoint at 0x000B)
-            (0x5200, 0x0002),  # 0x5200 .. 0x5201 (supply/return temps)
+            (0x5201, 0x000B),  # 0x5201 .. 0x520B (return temp .. compressor suction temp)
+            (0x5214, 0x0004),  # 0x5214 .. 0x5217 (compressor output ratio .. output power)
+            (0x521F, 0x0002),  # 0x521F .. 0x5220 (facility water inlet/outlet temps)
         ],
         run_cmd_addr=0x000C,
         status_addr=0x0004,
@@ -201,8 +213,16 @@ MODELS: List[ChillerModel] = [
             "Discharge Pressure (MPa)":   FieldSpec(0x0002, scale_pressure_01mpa, "MPa"),
             "Fluid Conductivity (µS/cm)": FieldSpec(0x0003, scale_cond_01uScm, "µS/cm"),
             "Fluid Set Temp (°C)":        FieldSpec(0x000B, scale_temp10_unsigned, "°C"),
-            "Supply Temp (°C)":           FieldSpec(0x5200, scale_temp10_signed, "°C"),
             "Return Temp (°C)":           FieldSpec(0x5201, scale_temp10_signed, "°C"),
+            "Refrigerant High Pressure (MPa)": FieldSpec(0x5206, scale_pressure_01mpa, "MPa"),
+            "Refrigerant Low Pressure (MPa)":  FieldSpec(0x5207, scale_pressure_01mpa, "MPa"),
+            "Ambient Temp (°C)":               FieldSpec(0x5208, scale_temp10_signed, "°C"),
+            "Compressor Discharge Temp (°C)":  FieldSpec(0x520A, scale_temp10_signed, "°C"),
+            "Compressor Suction Temp (°C)":    FieldSpec(0x520B, scale_temp10_signed, "°C"),
+            "Compressor Output Ratio (%)":     FieldSpec(0x5214, scale_percent, "%"),
+            "Compressor Output Power (kW)":    FieldSpec(0x5217, scale_power_01kw, "kW"),
+            "Facility Water Inlet Temp (°C)":  FieldSpec(0x521F, scale_temp10_signed, "°C"),
+            "Facility Water Outlet Temp (°C)": FieldSpec(0x5220, scale_temp10_signed, "°C"),
         },
         heat_transfer=HeatTransferSpec(outlet_addr=0x0000, return_addr=0x5201,
                                        scale=scale_temp10_signed),

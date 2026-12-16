@@ -23,7 +23,7 @@ The app lets you monitor, log, and control diagnostic parameters such as tempera
 
 | Model | Registers polled | Run cmd | Status (bit0) | Setpoint | Units |
 |---|---|---|---|---|---|
-| Standard | `0x0000–0x000B`, `0x5200–0x5201` | `0x000C` | `0x0004` | `0x000B` (5–40 °C) | 0.1 °C |
+| Standard | `0x0000–0x000B`, `0x5201–0x520B`, `0x5214–0x5217`, `0x521F–0x5220` | `0x000C` | `0x0004` | `0x000B` (5–40 °C) | 0.1 °C |
 | HEC | `0x0040–0x0051` | `0x0050` | `0x0043` | `0x0051` (10–60 °C) | 0.01 °C |
 
 To add a model, append a `ChillerModel` entry to `MODELS` in `ChillerDiagGui.py`.
